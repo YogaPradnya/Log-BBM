@@ -8,6 +8,21 @@ import '../models/fuel_log.dart';
 import '../models/vehicle.dart';
 import 'fuel_store.dart';
 
+// Exact IDs shipped by the old "Muat contoh uji" menu.
+const _legacyDemoLogs = {
+  'sample-contoh-uji': {
+    'sample-contoh-1',
+    'sample-contoh-2',
+    'sample-contoh-3',
+  },
+  'sample-peringatan': {
+    'sample-peringatan-1',
+    'sample-peringatan-2',
+    'sample-peringatan-3',
+    'sample-peringatan-4',
+  },
+};
+
 class JsonFuelStore implements FuelStore {
   JsonFuelStore({this.directory});
 
@@ -97,12 +112,35 @@ class JsonFuelStore implements FuelStore {
           if (item is Map) _logFromJson(item),
       ],
     );
+
+    final cleanedLogs = snapshot.logs
+        .where(
+          (log) => !(_legacyDemoLogs[log.vehicleId]?.contains(log.id) ?? false),
+        )
+        .toList();
+    // Keep a demo vehicle if the user later added their own logs to it.
+    final vehiclesWithUserLogs = cleanedLogs
+        .map((log) => log.vehicleId)
+        .toSet();
+    final cleanedVehicles = snapshot.vehicles
+        .where(
+          (vehicle) =>
+              !_legacyDemoLogs.containsKey(vehicle.id) ||
+              vehiclesWithUserLogs.contains(vehicle.id),
+        )
+        .toList();
+    if (cleanedLogs.length != snapshot.logs.length ||
+        cleanedVehicles.length != snapshot.vehicles.length) {
+      final cleaned = _Snapshot(vehicles: cleanedVehicles, logs: cleanedLogs);
+      await _write(cleaned);
+      return cleaned;
+    }
+
     _cache = snapshot;
     return snapshot;
   }
 
   Future<void> _write(_Snapshot snapshot) async {
-    _cache = snapshot;
     final file = await _dataFile();
     await file.parent.create(recursive: true);
     final payload = {
@@ -111,9 +149,18 @@ class JsonFuelStore implements FuelStore {
       ],
       'logs': [for (final log in snapshot.logs) _logToJson(log)],
     };
-    await file.writeAsString(
-      const JsonEncoder.withIndent('  ').convert(payload),
-    );
+    final staging = await file.parent.createTemp('.log_bbm-');
+    try {
+      final nextFile = File(p.join(staging.path, 'log_bbm.json'));
+      await nextFile.writeAsString(
+        const JsonEncoder.withIndent('  ').convert(payload),
+        flush: true,
+      );
+      await nextFile.rename(file.path);
+      _cache = snapshot;
+    } finally {
+      await staging.delete(recursive: true);
+    }
   }
 
   Future<File> _dataFile() async {

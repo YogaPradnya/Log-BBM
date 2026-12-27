@@ -105,12 +105,14 @@ class SurfaceCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.onTap,
+    this.onLongPress,
     this.borderColor = AppColors.line,
   });
 
   final Widget child;
   final EdgeInsets padding;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final Color borderColor;
 
   @override
@@ -124,6 +126,7 @@ class SurfaceCard extends StatelessWidget {
       ),
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         customBorder: RoundedRectangleBorder(borderRadius: radius),
         child: Padding(padding: padding, child: child),
       ),
@@ -176,9 +179,6 @@ void showAppInfo(BuildContext context) {
             '• Biaya per km = total biaya periode itu / jarak, dibulatkan ke rupiah.\n'
             '• Odometer harus lebih besar dari catatan sebelumnya.\n'
             '• Peringatan muncul jika konsumsi turun lebih dari 15% dari rata-rata.\n\n'
-            'Contoh uji\n'
-            'Penuh di 10.000 km, isi 5 L (tidak penuh) di 10.150 km, penuh 4 L di 10.400 km.\n'
-            'Hasil: jarak 400 km, 9 L, 44,4 km/L, biaya Rp225/km.\n\n'
             'I Putu Gede Yoga Pradnyana\n'
             '2401020021',
             style: TextStyle(height: 1.4),

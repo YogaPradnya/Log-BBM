@@ -4,7 +4,26 @@ import 'package:log_bbm/app.dart';
 import 'package:log_bbm/data/fuel_repository.dart';
 import 'package:log_bbm/data/memory_fuel_store.dart';
 
+import 'fixtures/legacy_demo.dart';
+
 void main() {
+  testWidgets('instalasi baru langsung membuka beranda tanpa menu demo', (
+    tester,
+  ) async {
+    final repository = FuelRepository(MemoryFuelStore());
+    await tester.pumpWidget(LogBbmApp(repository: repository));
+    await tester.pump();
+
+    expect(find.text('Belum ada kendaraan'), findsOneWidget);
+    expect(find.text('Kendaraan'), findsOneWidget);
+    expect(find.text('Muat contoh uji'), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    expect(find.text('Tentang aplikasi'), findsOneWidget);
+    expect(find.text('Muat contoh uji'), findsNothing);
+  });
+
   testWidgets('contoh uji, laporan, dan peringatan mengikuti aturan bisnis', (
     tester,
   ) async {
@@ -13,15 +32,21 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final repository = FuelRepository(MemoryFuelStore());
-    await repository.load();
-    await repository.loadSample();
+    final store = MemoryFuelStore();
+    for (final vehicle in demoVehicles) {
+      await store.insertVehicle(vehicle);
+    }
+    for (final log in demoLogs) {
+      await store.insertLog(log);
+    }
+    final repository = FuelRepository(store);
 
     await tester.pumpWidget(LogBbmApp(repository: repository));
     await tester.pumpAndSettle();
 
     expect(find.text('Contoh Uji'), findsOneWidget);
     expect(find.text('Motor Harian'), findsOneWidget);
+    expect(find.text('Belum ada'), findsNothing);
     expect(find.textContaining('44,4'), findsWidgets);
     expect(find.textContaining('Rp225/km'), findsWidgets);
     expect(find.textContaining('Peringatan'), findsWidgets);
@@ -29,7 +54,6 @@ void main() {
     await tester.tap(find.text('Contoh Uji'));
     await tester.pumpAndSettle();
 
-    expect(find.text('400 km ÷ 9 L = 44,4 km/L'), findsOneWidget);
     expect(find.textContaining('Rp225/km'), findsWidgets);
 
     await tester.tap(find.text('Laporan bulanan'));
@@ -40,6 +64,11 @@ void main() {
     expect(find.textContaining('Rp90.000'), findsWidgets);
 
     await _goBack(tester);
+    await tester.scrollUntilVisible(
+      find.text('400 km ÷ 9 L = 44,4 km/L'),
+      300,
+    );
+    expect(find.text('400 km ÷ 9 L = 44,4 km/L'), findsOneWidget);
 
     await tester.tap(find.text('Pengisian'));
     await tester.pumpAndSettle();
@@ -50,10 +79,7 @@ void main() {
     await tester.ensureVisible(find.text('Simpan'));
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('catatan sebelumnya (10.400 km)'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('10.400 km'), findsOneWidget);
 
     await _goBack(tester);
     await _goBack(tester);

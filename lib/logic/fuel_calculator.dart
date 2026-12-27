@@ -38,10 +38,21 @@ String? validatePrice(double price) {
   return null;
 }
 
-/// Odometer baru harus lebih besar dari catatan sebelumnya.
-/// Saat mengubah catatan, nilainya juga harus lebih kecil dari catatan sesudahnya.
+int compareLogsByDate(FuelLog a, FuelLog b) {
+  final byDate = DateTime(
+    a.date.year,
+    a.date.month,
+    a.date.day,
+  ).compareTo(DateTime(b.date.year, b.date.month, b.date.day));
+  if (byDate != 0) return byDate;
+  return a.odometer.compareTo(b.odometer);
+}
+
+/// Tanggal tidak boleh mundur dari catatan terakhir.
+/// Odometer harus naik mengikuti urutan tanggal.
 String? validateOdometer({
   required double odometer,
+  required DateTime date,
   required List<FuelLog> logs,
   String? editingId,
 }) {
@@ -49,43 +60,49 @@ String? validateOdometer({
     return 'Odometer tidak boleh negatif.';
   }
 
-  FuelLog? current;
-  if (editingId != null) {
-    for (final log in logs) {
-      if (log.id == editingId) {
-        current = log;
-        break;
-      }
+  final day = DateTime(date.year, date.month, date.day);
+  final ordered = [...logs]..sort(compareLogsByDate);
+
+  if (editingId == null) {
+    if (ordered.isEmpty) return null;
+    final last = ordered.last;
+    final lastDay = DateTime(last.date.year, last.date.month, last.date.day);
+    if (day.isBefore(lastDay)) {
+      return 'Tanggal tidak boleh lebih awal dari catatan terakhir (${formatDate(last.date)}).';
     }
-  }
-
-  final others = logs.where((log) => log.id != current?.id).toList()
-    ..sort((a, b) => a.odometer.compareTo(b.odometer));
-
-  if (current == null) {
-    if (others.isEmpty) return null;
-    final last = others.last.odometer;
-    if (odometer <= last) {
-      return 'Odometer harus lebih besar dari catatan sebelumnya (${formatQuantity(last)} km).';
+    if (odometer <= last.odometer) {
+      return 'Odometer harus lebih besar dari catatan terakhir (${formatQuantity(last.odometer)} km pada ${formatDate(last.date)}).';
     }
     return null;
   }
 
-  FuelLog? previous;
-  FuelLog? next;
-  for (final log in others) {
-    if (log.odometer < current.odometer) previous = log;
-    if (log.odometer > current.odometer) {
-      next = log;
-      break;
+  final index = ordered.indexWhere((log) => log.id == editingId);
+  final previous = index > 0 ? ordered[index - 1] : null;
+  final next = index >= 0 && index < ordered.length - 1
+      ? ordered[index + 1]
+      : null;
+
+  if (previous != null) {
+    final previousDay = DateTime(
+      previous.date.year,
+      previous.date.month,
+      previous.date.day,
+    );
+    if (day.isBefore(previousDay)) {
+      return 'Tanggal tidak boleh lebih awal dari catatan sebelumnya (${formatDate(previous.date)}).';
+    }
+    if (odometer <= previous.odometer) {
+      return 'Odometer harus lebih besar dari catatan sebelumnya (${formatQuantity(previous.odometer)} km pada ${formatDate(previous.date)}).';
     }
   }
-
-  if (previous != null && odometer <= previous.odometer) {
-    return 'Odometer harus lebih besar dari catatan sebelumnya (${formatQuantity(previous.odometer)} km).';
-  }
-  if (next != null && odometer >= next.odometer) {
-    return 'Odometer harus lebih kecil dari catatan sesudahnya (${formatQuantity(next.odometer)} km).';
+  if (next != null) {
+    final nextDay = DateTime(next.date.year, next.date.month, next.date.day);
+    if (day.isAfter(nextDay)) {
+      return 'Tanggal tidak boleh lebih akhir dari catatan sesudahnya (${formatDate(next.date)}).';
+    }
+    if (odometer >= next.odometer) {
+      return 'Odometer harus lebih kecil dari catatan sesudahnya (${formatQuantity(next.odometer)} km pada ${formatDate(next.date)}).';
+    }
   }
   return null;
 }
@@ -98,12 +115,7 @@ String? validateOdometer({
 /// Contoh: penuh 10.000 km, 5 L tidak penuh di 10.150 km, penuh 4 L di
 /// 10.400 km → jarak 400 km, 9 L, 44,4 km/L.
 List<ConsumptionPeriod> calculatePeriods(List<FuelLog> logs) {
-  final sorted = [...logs]
-    ..sort((a, b) {
-      final byOdometer = a.odometer.compareTo(b.odometer);
-      if (byOdometer != 0) return byOdometer;
-      return a.date.compareTo(b.date);
-    });
+  final sorted = [...logs]..sort(compareLogsByDate);
 
   final fullIndexes = <int>[
     for (var i = 0; i < sorted.length; i++)

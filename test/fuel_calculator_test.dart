@@ -1,12 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:log_bbm/data/sample_data.dart';
 import 'package:log_bbm/logic/formatters.dart';
 import 'package:log_bbm/logic/fuel_calculator.dart';
 import 'package:log_bbm/models/fuel_log.dart';
 
+import 'fixtures/legacy_demo.dart';
+
 void main() {
   test('contoh soal: 400 km, 9 L, 44,4 km/L, Rp225/km', () {
-    final periods = calculatePeriods(_sample(sampleExampleVehicleId));
+    final periods = calculatePeriods(_sample(exampleId));
 
     expect(periods, hasLength(1));
     final period = periods.single;
@@ -62,7 +63,7 @@ void main() {
   });
 
   test('peringatan bila konsumsi turun lebih dari 15% dari rata-rata', () {
-    final periods = calculatePeriods(_sample(sampleWarningVehicleId));
+    final periods = calculatePeriods(_sample(warningId));
 
     expect(periods.map((period) => period.kmPerLiter), [45, 45, 37]);
     expect(periods[0].hasWarning, isFalse);
@@ -109,15 +110,47 @@ void main() {
 
   test('odometer 9900 setelah catatan 10000 ditolak', () {
     final logs = [_log(id: 'a', odometer: 10000, liters: 5)];
+    final date = DateTime(2026, 11, 1);
 
     expect(
-      validateOdometer(odometer: 9900, logs: logs),
-      'Odometer harus lebih besar dari catatan sebelumnya (10.000 km).',
+      validateOdometer(odometer: 9900, date: date, logs: logs),
+      'Odometer harus lebih besar dari catatan terakhir (10.000 km pada 1 Nov 2026).',
     );
-    expect(validateOdometer(odometer: 10000, logs: logs), isNotNull);
-    expect(validateOdometer(odometer: 10001, logs: logs), isNull);
-    expect(validateOdometer(odometer: 0, logs: const []), isNull);
-    expect(validateOdometer(odometer: -1, logs: const []), isNotNull);
+    expect(
+      validateOdometer(odometer: 10000, date: date, logs: logs),
+      isNotNull,
+    );
+    expect(validateOdometer(odometer: 10001, date: date, logs: logs), isNull);
+    expect(validateOdometer(odometer: 0, date: date, logs: const []), isNull);
+    expect(
+      validateOdometer(odometer: -1, date: date, logs: const []),
+      isNotNull,
+    );
+  });
+
+  test('tanggal baru tidak boleh mundur dan odometer mengikuti tanggal', () {
+    final logs = [
+      _log(id: 'a', odometer: 10000, liters: 3, date: DateTime(2026, 12, 27)),
+      _log(id: 'b', odometer: 10100, liters: 5, date: DateTime(2026, 12, 29)),
+      _log(id: 'c', odometer: 10350, liters: 3, date: DateTime(2026, 12, 31)),
+    ];
+
+    expect(
+      validateOdometer(odometer: 10300, date: DateTime(2027, 1, 2), logs: logs),
+      contains('10.350 km'),
+    );
+    expect(
+      validateOdometer(
+        odometer: 10400,
+        date: DateTime(2026, 12, 30),
+        logs: logs,
+      ),
+      contains('31 Des 2026'),
+    );
+    expect(
+      validateOdometer(odometer: 10400, date: DateTime(2027, 1, 2), logs: logs),
+      isNull,
+    );
   });
 
   test('perubahan odometer harus tetap di antara catatan tetangga', () {
@@ -126,20 +159,21 @@ void main() {
       _log(id: 'b', odometer: 10150, liters: 5, isFull: false),
       _log(id: 'c', odometer: 10400, liters: 4),
     ];
+    final date = DateTime(2026, 11, 1);
 
     expect(
-      validateOdometer(odometer: 9900, logs: logs, editingId: 'b'),
+      validateOdometer(odometer: 9900, date: date, logs: logs, editingId: 'b'),
       isNotNull,
     );
     expect(
-      validateOdometer(odometer: 10300, logs: logs, editingId: 'b'),
+      validateOdometer(odometer: 10300, date: date, logs: logs, editingId: 'b'),
       isNull,
     );
     expect(
-      validateOdometer(odometer: 10400, logs: logs, editingId: 'b'),
+      validateOdometer(odometer: 10400, date: date, logs: logs, editingId: 'b'),
       isNotNull,
     );
-    expect(validateOdometer(odometer: 10401, logs: logs), isNull);
+    expect(validateOdometer(odometer: 10401, date: date, logs: logs), isNull);
   });
 
   test('liter dan harga nol ditolak', () {
@@ -154,7 +188,7 @@ void main() {
   });
 
   test('laporan bulanan memisahkan pengeluaran dan konsumsi', () {
-    final logs = _sample(sampleExampleVehicleId);
+    final logs = _sample(exampleId);
     final months = buildMonthlyReport(logs, calculatePeriods(logs));
 
     expect(months, hasLength(2));
@@ -185,11 +219,13 @@ void main() {
     expect(formatQuantity(10150), '10.150');
     expect(formatQuantity(5.5), '5,5');
     expect(formatMonth(2026, 11), 'Nov 2026');
+    expect(formatTypedInteger('10350'), '10.350');
+    expect(formatTypedRupiah('10000'), 'Rp10.000');
   });
 }
 
 List<FuelLog> _sample(String vehicleId) {
-  return sampleLogs().where((log) => log.vehicleId == vehicleId).toList();
+  return demoLogs.where((log) => log.vehicleId == vehicleId).toList();
 }
 
 FuelLog _log({
@@ -198,11 +234,12 @@ FuelLog _log({
   required double liters,
   double price = 10000,
   bool isFull = true,
+  DateTime? date,
 }) {
   return FuelLog(
     id: id,
     vehicleId: 'v',
-    date: DateTime(2026, 11, 1),
+    date: date ?? DateTime(2026, 11, 1),
     odometer: odometer,
     liters: liters,
     pricePerLiter: price,

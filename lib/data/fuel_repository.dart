@@ -5,7 +5,6 @@ import '../models/consumption.dart';
 import '../models/fuel_log.dart';
 import '../models/vehicle.dart';
 import 'fuel_store.dart';
-import 'sample_data.dart';
 
 class FuelRepository extends ChangeNotifier {
   FuelRepository(this._store);
@@ -24,7 +23,7 @@ class FuelRepository extends ChangeNotifier {
 
   List<FuelLog> logsFor(String vehicleId) {
     final items = _logs.where((log) => log.vehicleId == vehicleId).toList();
-    items.sort((a, b) => b.odometer.compareTo(a.odometer));
+    items.sort((a, b) => compareLogsByDate(b, a));
     return items;
   }
 
@@ -106,6 +105,7 @@ class FuelRepository extends ChangeNotifier {
     if (priceError != null) return priceError;
     return validateOdometer(
       odometer: log.odometer,
+      date: log.date,
       logs: logsFor(log.vehicleId),
       editingId: editingId,
     );
@@ -136,30 +136,5 @@ class FuelRepository extends ChangeNotifier {
     await _store.deleteLog(id);
     _logs = _logs.where((item) => item.id != id).toList();
     notifyListeners();
-  }
-
-  Future<bool> loadSample() async {
-    var added = false;
-    final vehicleIds = _vehicles.map((vehicle) => vehicle.id).toSet();
-    for (final vehicle in sampleVehicles()) {
-      if (vehicleIds.contains(vehicle.id)) continue;
-      await _store.insertVehicle(vehicle);
-      _vehicles = [..._vehicles, vehicle];
-      vehicleIds.add(vehicle.id);
-      added = true;
-    }
-
-    final logIds = _logs.map((log) => log.id).toSet();
-    for (final log in sampleLogs()) {
-      if (logIds.contains(log.id)) continue;
-      if (!vehicleIds.contains(log.vehicleId)) continue;
-      await _store.insertLog(log);
-      _logs = [..._logs, log];
-      logIds.add(log.id);
-      added = true;
-    }
-
-    if (added) notifyListeners();
-    return added;
   }
 }

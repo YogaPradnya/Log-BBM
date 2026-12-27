@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app.dart';
 import '../logic/formatters.dart';
@@ -28,6 +29,7 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
   String? _litersError;
   String? _priceError;
   var _saving = false;
+  var _dateReady = false;
 
   @override
   void initState() {
@@ -36,14 +38,33 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
     _date = existing?.date ?? DateTime.now();
     _isFull = existing?.isFull ?? true;
     _odometer = TextEditingController(
-      text: existing == null ? '' : formatQuantity(existing.odometer),
+      text: existing == null
+          ? ''
+          : formatTypedInteger(existing.odometer.round().toString()),
     );
     _liters = TextEditingController(
       text: existing == null ? '' : formatQuantity(existing.liters),
     );
     _price = TextEditingController(
-      text: existing == null ? '' : formatQuantity(existing.pricePerLiter),
+      text: existing == null
+          ? ''
+          : formatTypedRupiah(existing.pricePerLiter.round().toString()),
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_dateReady || widget.existing != null) return;
+    _dateReady = true;
+    final logs = AppScope.of(context).logsFor(widget.vehicleId);
+    if (logs.isEmpty) return;
+    final last = logs.first;
+    final lastDay = DateTime(last.date.year, last.date.month, last.date.day);
+    if (_date.isBefore(lastDay)) _date = lastDay;
+    if (_price.text.isEmpty) {
+      _price.text = formatTypedRupiah(last.pricePerLiter.round().toString());
+    }
   }
 
   @override
@@ -85,10 +106,11 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
           const SizedBox(height: 14),
           TextField(
             controller: _odometer,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: TextInputType.number,
+            inputFormatters: const [_GroupedIntegerFormatter()],
             decoration: InputDecoration(
               labelText: 'Odometer (km)',
-              hintText: '10400',
+              hintText: '10.400',
               helperText: _odometerHint(),
               errorText: _odometerError,
             ),
@@ -110,11 +132,11 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
           const SizedBox(height: 14),
           TextField(
             controller: _price,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: TextInputType.number,
+            inputFormatters: const [_RupiahFormatter()],
             decoration: InputDecoration(
               labelText: 'Harga per liter',
-              hintText: '10000',
-              prefixText: 'Rp ',
+              hintText: 'Rp10.000',
               errorText: _priceError,
             ),
             onChanged: (_) => setState(() => _priceError = null),
@@ -163,7 +185,8 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
       return 'Harus tetap lebih besar dari catatan sebelumnya.';
     }
     if (logs.isEmpty) return 'Catatan pertama kendaraan ini.';
-    return 'Harus lebih besar dari ${formatQuantity(logs.first.odometer)} km.';
+    final last = logs.first;
+    return 'Setelah ${formatDate(last.date)}, odometer di atas ${formatQuantity(last.odometer)} km.';
   }
 
   Future<void> _pickDate() async {
@@ -191,6 +214,7 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
         ? 'Isi odometer dengan angka.'
         : validateOdometer(
             odometer: odometer,
+            date: _date,
             logs: repository.logsFor(widget.vehicleId),
             editingId: existing?.id,
           );
@@ -233,7 +257,15 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
         });
         return;
       }
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            existing == null ? 'Pengisian tersimpan.' : 'Pengisian diperbarui.',
+          ),
+        ),
+      );
     } catch (_) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -241,5 +273,37 @@ class _FuelFormScreenState extends State<FuelFormScreen> {
         const SnackBar(content: Text('Pengisian gagal disimpan.')),
       );
     }
+  }
+}
+
+class _GroupedIntegerFormatter extends TextInputFormatter {
+  const _GroupedIntegerFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final formatted = formatTypedInteger(newValue.text);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+class _RupiahFormatter extends TextInputFormatter {
+  const _RupiahFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final formatted = formatTypedRupiah(newValue.text);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
   }
 }

@@ -83,6 +83,20 @@ String formatPercent(double ratio) {
   return '$fixed%';
 }
 
+/// Menambah titik ribuan saat mengetik. 10350 menjadi 10.350.
+String formatTypedInteger(String raw) {
+  final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.isEmpty) return '';
+  return formatGrouped(int.parse(digits));
+}
+
+/// Harga saat diketik. 10000 menjadi Rp10.000.
+String formatTypedRupiah(String raw) {
+  final grouped = formatTypedInteger(raw);
+  if (grouped.isEmpty) return '';
+  return 'Rp$grouped';
+}
+
 /// Menerima 10400, 10.000, 10,5, dan Rp10.000.
 double? parseNumber(String raw) {
   var text = raw.trim().toLowerCase().replaceAll('rp', '').replaceAll(' ', '');

@@ -3,7 +3,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data/fuel_repository.dart';
 import 'screens/home_screen.dart';
-import 'screens/splash_screen.dart';
 import 'theme/app_theme.dart';
 
 class AppScope extends InheritedNotifier<FuelRepository> {
@@ -65,46 +64,8 @@ class _LogBbmAppState extends State<LogBbmApp> {
             ),
           );
         },
-        home: const _StartupGate(),
+        home: const HomeScreen(),
       ),
     );
-  }
-}
-
-class _StartupGate extends StatefulWidget {
-  const _StartupGate();
-
-  @override
-  State<_StartupGate> createState() => _StartupGateState();
-}
-
-class _StartupGateState extends State<_StartupGate>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _hold;
-
-  @override
-  void initState() {
-    super.initState();
-    _hold = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
-    _hold.addStatusListener((status) {
-      if (status == AnimationStatus.completed && mounted) setState(() {});
-    });
-    _hold.forward();
-  }
-
-  @override
-  void dispose() {
-    _hold.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final ready = AppScope.of(context).isReady;
-    if (!_hold.isCompleted || !ready) return const SplashScreen();
-    return const HomeScreen();
   }
 }

@@ -38,12 +38,12 @@ class HomeScreen extends StatelessWidget {
               )
             : null,
         body: repository.isReady
-            ? _HomeBody(onSample: () => _loadSample(context))
+            ? const _HomeBody()
             : const Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.local_gas_station, color: AppColors.amberDark),
+                    Icon(Icons.local_gas_station, color: AppColors.tealDark),
                     SizedBox(height: 12),
                     Text('Memuat data...'),
                   ],
@@ -52,30 +52,10 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
-
-  Future<void> _loadSample(BuildContext context) async {
-    final repository = AppScope.of(context);
-    try {
-      final added = await repository.loadSample();
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(added ? 'Contoh uji dimuat.' : 'Contoh uji sudah ada.'),
-        ),
-      );
-    } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Contoh uji gagal dimuat.')));
-    }
-  }
 }
 
 class _HomeBody extends StatelessWidget {
-  const _HomeBody({required this.onSample});
-
-  final VoidCallback onSample;
+  const _HomeBody();
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +64,7 @@ class _HomeBody extends StatelessWidget {
 
     return CustomScrollView(
       slivers: [
-        SliverToBoxAdapter(child: _Header(onSample: onSample)),
+        const SliverToBoxAdapter(child: _Header()),
         if (repository.loadError != null && vehicles.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
@@ -104,9 +84,9 @@ class _HomeBody extends StatelessWidget {
             ),
           )
         else if (vehicles.isEmpty)
-          SliverFillRemaining(
+          const SliverFillRemaining(
             hasScrollBody: false,
-            child: _EmptyVehicles(onSample: onSample),
+            child: _EmptyVehicles(),
           )
         else
           SliverPadding(
@@ -125,9 +105,7 @@ class _HomeBody extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.onSample});
-
-  final VoidCallback onSample;
+  const _Header();
 
   @override
   Widget build(BuildContext context) {
@@ -180,18 +158,8 @@ class _Header extends StatelessWidget {
               ),
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_horiz, color: AppColors.ink),
-                onSelected: (value) {
-                  if (value == 'sample') {
-                    onSample();
-                  } else if (value == 'about') {
-                    showAppInfo(context);
-                  }
-                },
+                onSelected: (_) => showAppInfo(context),
                 itemBuilder: (context) => const [
-                  PopupMenuItem(
-                    value: 'sample',
-                    child: Text('Muat contoh uji'),
-                  ),
                   PopupMenuItem(
                     value: 'about',
                     child: Text('Tentang aplikasi'),
@@ -272,44 +240,30 @@ class _HeaderChip extends StatelessWidget {
 }
 
 class _EmptyVehicles extends StatelessWidget {
-  const _EmptyVehicles({required this.onSample});
-
-  final VoidCallback onSample;
+  const _EmptyVehicles();
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 36, 28, 28),
+    return const Padding(
+      padding: EdgeInsets.fromLTRB(28, 36, 28, 28),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(
+          Icon(
             Icons.local_gas_station_outlined,
             size: 48,
-            color: AppColors.amberDark,
+            color: AppColors.tealDark,
           ),
-          const SizedBox(height: 16),
-          const Text(
+          SizedBox(height: 16),
+          Text(
             'Belum ada kendaraan',
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 8),
-          const Text(
+          SizedBox(height: 8),
+          Text(
             'Tambah kendaraan, lalu catat setiap pengisian. Konsumsi baru muncul setelah dua kali tangki penuh.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted, height: 1.4),
-          ),
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: onSample,
-            icon: const Icon(Icons.science_outlined),
-            label: const Text('Muat contoh uji'),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Contoh soal: penuh 10.000 km, 5 L di 10.150 km, penuh 4 L di 10.400 km → 44,4 km/L dan Rp225/km.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.4),
           ),
         ],
       ),
@@ -330,8 +284,9 @@ class _VehicleCard extends StatelessWidget {
     final odometer = logs.isEmpty
         ? 'Belum ada'
         : '${formatQuantity(logs.first.odometer)} km';
+    final fullCount = logs.where((log) => log.isFull).length;
     final consumption = period == null
-        ? 'Butuh 2x penuh'
+        ? 'Belum ada'
         : '${formatKmPerLiter(period.kmPerLiter)} km/L';
     final cost = period == null ? '—' : '${formatRupiah(period.costPerKm)}/km';
     final warning = period?.hasWarning ?? false;
@@ -357,12 +312,12 @@ class _VehicleCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: warning
                       ? AppColors.dangerSoft
-                      : const Color(0xFFFFF1E4),
+                      : const Color(0xFFE5F4F2),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
                   Icons.local_gas_station,
-                  color: warning ? AppColors.danger : AppColors.amberDark,
+                  color: warning ? AppColors.danger : AppColors.tealDark,
                 ),
               ),
               const SizedBox(width: 12),
@@ -381,8 +336,10 @@ class _VehicleCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${vehicle.plateNumber} · ${vehicle.fuelType}',
-                      maxLines: 1,
+                      logs.isEmpty
+                          ? '${vehicle.plateNumber} · ${vehicle.fuelType}'
+                          : '${vehicle.plateNumber} · ${vehicle.fuelType}\nIsi terakhir ${formatDate(logs.first.date)}',
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: AppColors.muted),
                     ),
@@ -394,6 +351,8 @@ class _VehicleCard extends StatelessWidget {
           ),
           if (warning) ...[const SizedBox(height: 12), const _WarningChip()],
           const SizedBox(height: 14),
+          const Divider(height: 1, color: AppColors.line),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -411,6 +370,21 @@ class _VehicleCard extends StatelessWidget {
               ),
             ],
           ),
+          if (period == null && logs.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              fullCount == 0
+                  ? 'Tandai satu pengisian sebagai tangki penuh.'
+                  : fullCount < 2
+                  ? 'Isi tangki penuh sekali lagi agar konsumsi muncul.'
+                  : 'Konsumsi belum bisa dihitung dari catatan ini.',
+              style: const TextStyle(
+                color: AppColors.muted,
+                fontSize: 12,
+                height: 1.35,
+              ),
+            ),
+          ],
         ],
       ),
     );

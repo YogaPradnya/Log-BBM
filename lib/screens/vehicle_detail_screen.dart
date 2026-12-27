@@ -66,7 +66,7 @@ class VehicleDetailScreen extends StatelessWidget {
         label: const Text('Pengisian'),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 104),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 128),
         children: [
           Text(
             '${vehicle.plateNumber} · ${vehicle.fuelType}',
@@ -101,25 +101,33 @@ class VehicleDetailScreen extends StatelessWidget {
             icon: const Icon(Icons.bar_chart),
             label: const Text('Laporan bulanan'),
           ),
+          const SectionHeading('Riwayat pengisian'),
+          if (logs.isEmpty)
+            const NoteBox(text: 'Belum ada pengisian untuk kendaraan ini.')
+          else ...[
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: Text(
+                'Ketuk untuk mengubah. Tahan untuk menghapus.',
+                style: TextStyle(color: AppColors.muted, fontSize: 12),
+              ),
+            ),
+            for (final log in logs)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _LogTile(log: log),
+              ),
+          ],
           const SectionHeading('Periode konsumsi'),
           if (periods.isEmpty)
             const NoteBox(
-              text: 'Konsumsi dihitung setelah ada dua pengisian penuh. Jarak adalah selisih odometer kedua pengisian penuh itu. Liternya adalah semua isi setelah pengisian penuh sebelumnya, termasuk pengisian penuh yang menutup periode.',
+              text: 'Isi tangki penuh sekali lagi agar konsumsi muncul.',
             )
           else
             for (final period in periods.reversed)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: _PeriodCard(period: period),
-              ),
-          const SectionHeading('Riwayat pengisian'),
-          if (logs.isEmpty)
-            const NoteBox(text: 'Belum ada pengisian untuk kendaraan ini.')
-          else
-            for (final log in logs)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _LogTile(log: log),
               ),
         ],
       ),
@@ -163,8 +171,10 @@ class _ConsumptionHero extends StatelessWidget {
     if (current == null) {
       return NoteBox(
         text: hasLogs
-            ? 'Pengisian penuh baru $fullCount. Butuh satu pengisian penuh lagi untuk menutup periode konsumsi.'
-            : 'Catat pengisian pertama, tandai tangki penuh saat memang terisi penuh.',
+            ? fullCount == 0
+                  ? 'Tandai satu pengisian sebagai tangki penuh.'
+                  : 'Isi tangki penuh sekali lagi agar konsumsi muncul.'
+            : 'Catat pengisian pertama, lalu tandai tangki penuh.',
       );
     }
 
@@ -289,55 +299,80 @@ class _LogTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SurfaceCard(
-      padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) =>
-                FuelFormScreen(vehicleId: log.vehicleId, existing: log),
-          ),
-        );
-      },
-      child: Row(
+      onTap: () => _edit(context),
+      onLongPress: () => _showActions(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        formatDate(log.date),
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _FullBadge(isFull: log.isFull),
-                  ],
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  formatDate(log.date),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '${formatQuantity(log.odometer)} km · ${formatQuantity(log.liters)} L · ${formatRupiah(log.pricePerLiter)}/L',
-                  style: const TextStyle(color: AppColors.muted),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  formatRupiah(log.cost),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              _FullBadge(isFull: log.isFull),
+            ],
           ),
-          IconButton(
-            tooltip: 'Hapus pengisian',
-            onPressed: () => _delete(context),
-            icon: const Icon(Icons.delete_outline, color: AppColors.muted),
+          const SizedBox(height: 4),
+          Text(
+            '${formatQuantity(log.odometer)} km · ${formatQuantity(log.liters)} L · ${formatRupiah(log.pricePerLiter)}/L',
+            style: const TextStyle(color: AppColors.muted),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            formatRupiah(log.cost),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ],
       ),
     );
+  }
+
+  void _edit(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => FuelFormScreen(vehicleId: log.vehicleId, existing: log),
+      ),
+    );
+  }
+
+  Future<void> _showActions(BuildContext context) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Ubah pengisian'),
+                onTap: () => Navigator.pop(context, 'edit'),
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_outline,
+                  color: AppColors.danger,
+                ),
+                title: const Text('Hapus pengisian'),
+                onTap: () => Navigator.pop(context, 'delete'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!context.mounted || action == null) return;
+    if (action == 'edit') {
+      _edit(context);
+    } else if (action == 'delete') {
+      await _delete(context);
+    }
   }
 
   Future<void> _delete(BuildContext context) async {

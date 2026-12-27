@@ -2,20 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 abstract final class AppColors {
-  static const background = Color(0xFFF6F1E8);
-  static const surface = Color(0xFFFFFCF8);
-  static const ink = Color(0xFF1C1915);
-  static const muted = Color(0xFF746C62);
-  static const line = Color(0xFFE4D9CB);
-  static const amber = Color(0xFFE08A3C);
-  static const amberDark = Color(0xFFB85A1A);
-  static const header = Color(0xFF1C1915);
-  static const headerMuted = Color(0xFFD9CBB8);
+  static const background = Color(0xFFF3F7F6);
+  static const surface = Color(0xFFFFFFFF);
+  static const ink = Color(0xFF142422);
+  static const muted = Color(0xFF5E716E);
+  static const line = Color(0xFFD5E3E0);
+  static const teal = Color(0xFF1F8A84);
+  static const tealDark = Color(0xFF0F6E6A);
+  static const header = Color(0xFF0C4F4C);
+  static const headerMuted = Color(0xFFD5EBE8);
   static const green = Color(0xFF1F7A4D);
   static const greenSoft = Color(0xFFE5F4EC);
   static const danger = Color(0xFFB42318);
   static const dangerSoft = Color(0xFFFDECEC);
-  static const frame = Color(0xFFE7E0D4);
+  static const frame = Color(0xFFE4EEEC);
 }
 
 ThemeData buildAppTheme() {
@@ -28,7 +28,7 @@ ThemeData buildAppTheme() {
     useMaterial3: true,
     scaffoldBackgroundColor: AppColors.background,
     colorScheme: const ColorScheme.light(
-      primary: AppColors.amberDark,
+      primary: AppColors.tealDark,
       onPrimary: Colors.white,
       secondary: AppColors.green,
       onSecondary: Colors.white,
@@ -50,7 +50,7 @@ ThemeData buildAppTheme() {
       ),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: AppColors.amberDark,
+      backgroundColor: AppColors.tealDark,
       foregroundColor: Colors.white,
       elevation: 1,
     ),
@@ -70,7 +70,7 @@ ThemeData buildAppTheme() {
       enabledBorder: border,
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(14)),
-        borderSide: BorderSide(color: AppColors.amberDark, width: 1.6),
+        borderSide: BorderSide(color: AppColors.tealDark, width: 1.6),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(14)),
@@ -83,7 +83,7 @@ ThemeData buildAppTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.amberDark,
+        backgroundColor: AppColors.tealDark,
         foregroundColor: Colors.white,
         minimumSize: const Size(64, 48),
         textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),

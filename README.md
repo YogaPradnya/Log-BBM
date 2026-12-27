@@ -13,6 +13,8 @@ flutter run
 
 Sambungkan ponsel atau nyalakan emulator Android. Data tersimpan di perangkat. Untuk jendela Windows, pasang Visual Studio dengan workload C++ lalu jalankan `flutter run -d windows`.
 
+Pada pemakaian pertama, ketuk **+ Kendaraan** untuk mulai mencatat pengisian BBM.
+
 ## Fitur
 
 - Data kendaraan
@@ -32,8 +34,3 @@ Konsumsi dihitung di antara dua pengisian penuh.
 - Konsumsi = jarak / liter, satu angka di belakang koma
 - Biaya per km = total biaya periode itu / jarak, dibulatkan ke rupiah
 - Odometer baru harus lebih besar dari catatan sebelumnya
-
-Menu **Muat contoh uji** mengisi dua kendaraan:
-
-- Contoh Uji: penuh 10.000 km, 5 L tidak penuh di 10.150 km, penuh 4 L di 10.400 km → 400 km, 9 L, 44,4 km/L, Rp225/km
-- Motor Harian: rata-rata 45 km/L lalu turun ke 37 km/L → peringatan

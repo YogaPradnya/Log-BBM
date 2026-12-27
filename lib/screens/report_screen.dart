@@ -84,13 +84,13 @@ class ReportScreen extends StatelessWidget {
               ),
             ),
             const SectionHeading('Pengeluaran per bulan'),
-            _MonthBarChart(
+            _MonthLineChart(
               labels: [
                 for (final month in months)
                   formatMonth(month.year, month.month),
               ],
               values: [for (final month in months) month.expense],
-              color: AppColors.amberDark,
+              color: AppColors.tealDark,
               zeroBased: true,
               formatValue: formatCompactRupiah,
             ),
@@ -102,10 +102,10 @@ class ReportScreen extends StatelessWidget {
             const SectionHeading('Konsumsi per bulan'),
             if (consumptionMonths.isEmpty)
               const NoteBox(
-                text: 'Grafik konsumsi muncul setelah ada periode yang ditutup pengisian penuh.',
+                text: 'Isi tangki penuh sekali lagi agar rata-rata dan grafik muncul.',
               )
             else
-              _MonthBarChart(
+              _MonthLineChart(
                 labels: [
                   for (final month in consumptionMonths)
                     formatMonth(month.year, month.month),
@@ -238,8 +238,8 @@ class _MonthRow extends StatelessWidget {
   }
 }
 
-class _MonthBarChart extends StatelessWidget {
-  const _MonthBarChart({
+class _MonthLineChart extends StatefulWidget {
+  const _MonthLineChart({
     required this.labels,
     required this.values,
     required this.color,
@@ -254,54 +254,79 @@ class _MonthBarChart extends StatelessWidget {
   final String Function(double value) formatValue;
 
   @override
+  State<_MonthLineChart> createState() => _MonthLineChartState();
+}
+
+class _MonthLineChartState extends State<_MonthLineChart> {
+  var _drawn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _drawn = true);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final values = widget.values;
     if (values.isEmpty) return const SizedBox.shrink();
 
     final lowest = values.reduce(math.min).toDouble();
     final highest = values.reduce(math.max).toDouble();
-    final minY = zeroBased
+    final minY = widget.zeroBased
         ? 0.0
         : math.max(0, lowest - _pad(lowest, highest)).toDouble();
     final maxY = math
         .max(
-          highest + (zeroBased ? highest * 0.2 : _pad(lowest, highest)),
+          highest + (widget.zeroBased ? highest * 0.2 : _pad(lowest, highest)),
           minY + 1,
         )
         .toDouble();
     final interval = _axisInterval(maxY - minY);
-    final labelInterval = labels.length > 6 ? 2.0 : 1.0;
+    final labelInterval = widget.labels.length > 6 ? 2.0 : 1.0;
+    final spots = [
+      for (var i = 0; i < values.length; i++)
+        FlSpot(i.toDouble(), _drawn ? values[i] : minY),
+    ];
 
     return SizedBox(
-      height: 220,
-      child: BarChart(
-        BarChartData(
+      height: 240,
+      child: LineChart(
+        LineChartData(
+          minX: 0,
+          maxX: math.max(1, values.length - 1).toDouble(),
           minY: minY,
           maxY: maxY,
           gridData: FlGridData(
             show: true,
-            drawVerticalLine: false,
+            drawVerticalLine: true,
             horizontalInterval: interval,
+            verticalInterval: 1,
             getDrawingHorizontalLine: (_) =>
+                const FlLine(color: AppColors.line, strokeWidth: 1),
+            getDrawingVerticalLine: (_) =>
                 const FlLine(color: AppColors.line, strokeWidth: 1),
           ),
           borderData: FlBorderData(show: false),
-          barTouchData: BarTouchData(
-            touchTooltipData: BarTouchTooltipData(
+          lineTouchData: LineTouchData(
+            touchTooltipData: LineTouchTooltipData(
               fitInsideHorizontally: true,
               fitInsideVertically: true,
               getTooltipColor: (_) => AppColors.ink,
-              getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                final label = group.x >= 0 && group.x < labels.length
-                    ? labels[group.x]
-                    : '';
-                return BarTooltipItem(
-                  '$label\n${formatValue(rod.toY)}',
-                  const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                  ),
-                );
+              getTooltipItems: (spots) {
+                return [
+                  for (final spot in spots)
+                    LineTooltipItem(
+                      '${_labelFor(spot.x)}\n${widget.formatValue(spot.y)}',
+                      const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12,
+                      ),
+                    ),
+                ];
               },
             ),
           ),
@@ -321,7 +346,7 @@ class _MonthBarChart extends StatelessWidget {
                   return SideTitleWidget(
                     meta: meta,
                     child: Text(
-                      formatValue(value),
+                      widget.formatValue(value),
                       style: const TextStyle(
                         fontSize: 11,
                         color: AppColors.muted,
@@ -340,10 +365,10 @@ class _MonthBarChart extends StatelessWidget {
                   final index = value.round();
                   if ((value - index).abs() > 0.01 ||
                       index < 0 ||
-                      index >= labels.length) {
+                      index >= widget.labels.length) {
                     return const SizedBox.shrink();
                   }
-                  final short = labels[index].split(' ').first;
+                  final short = widget.labels[index].split(' ').first;
                   return SideTitleWidget(
                     meta: meta,
                     child: Text(
@@ -358,26 +383,43 @@ class _MonthBarChart extends StatelessWidget {
               ),
             ),
           ),
-          barGroups: [
-            for (var i = 0; i < values.length; i++)
-              BarChartGroupData(
-                x: i,
-                barRods: [
-                  BarChartRodData(
-                    toY: values[i],
-                    color: color,
-                    width: 18,
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(8),
-                    ),
-                  ),
-                ],
+          lineBarsData: [
+            LineChartBarData(
+              spots: spots,
+              isCurved: true,
+              curveSmoothness: 0.28,
+              preventCurveOverShooting: true,
+              color: widget.color,
+              barWidth: 3,
+              isStrokeCapRound: true,
+              dotData: FlDotData(
+                show: true,
+                getDotPainter: (spot, percent, bar, index) {
+                  return FlDotCirclePainter(
+                    radius: 4.5,
+                    color: widget.color,
+                    strokeWidth: 2,
+                    strokeColor: AppColors.surface,
+                  );
+                },
               ),
+              belowBarData: BarAreaData(
+                show: true,
+                color: widget.color.withValues(alpha: 0.12),
+              ),
+            ),
           ],
         ),
-        duration: Duration.zero,
+        duration: const Duration(milliseconds: 900),
+        curve: Curves.easeOutCubic,
       ),
     );
+  }
+
+  String _labelFor(double x) {
+    final index = x.round();
+    if (index < 0 || index >= widget.labels.length) return '';
+    return widget.labels[index];
   }
 
   double _pad(double lowest, double highest) {
